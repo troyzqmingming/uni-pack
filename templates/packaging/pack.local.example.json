@@ -1,0 +1,39 @@
+{
+  "signing": {
+    "demo": {
+      "type": "demo"
+    },
+    "release": {
+      "type": "android",
+      "storeFile": "packaging/cert/Android/release.keystore",
+      "alias": "release",
+      "storePasswordEnv": "ANDROID_STORE_PASSWORD",
+      "keyPasswordEnv": "ANDROID_KEY_PASSWORD"
+    },
+    "harmonyRelease": {
+      "type": "harmony",
+      "storeFile": "packaging/cert/Harmony/release/release.p12",
+      "alias": "release",
+      "certificate": "packaging/cert/Harmony/release/release.cer",
+      "profile": "packaging/cert/Harmony/release/release.p7b",
+      "storePasswordEnv": "HARMONY_STORE_PASSWORD",
+      "keyPasswordEnv": "HARMONY_KEY_PASSWORD"
+    },
+    "iosRelease": {
+      "type": "ios",
+      "teamId": "YOUR_TEAM_ID",
+      "identity": "Apple Distribution: Your Company",
+      "provisioningProfile": "Your Profile Name",
+      "exportMethod": "app-store-connect"
+    },
+    "harmonyDebug": {
+      "type": "harmony",
+      "storeFile": "packaging/cert/Harmony/dev/debug.p12",
+      "alias": "your-debug-key-alias",
+      "certificate": "packaging/cert/Harmony/dev/debug.cer",
+      "profile": "packaging/cert/Harmony/dev/debug.p7b",
+      "storePasswordEnv": "HARMONY_STORE_PASSWORD",
+      "keyPasswordEnv": "HARMONY_KEY_PASSWORD"
+    }
+  }
+}

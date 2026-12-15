@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <application
+        android:name="__UNIPACK_APPLICATION_CLASS__"
+        android:allowBackup="false"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        __UNIPACK_APPLICATION_THEME__
+        tools:replace="android:allowBackup">
+        <meta-data android:name="DCLOUD_UNI_APPID" android:value="${dcloudAppId}" />
+        <meta-data android:name="DCLOUD_CHANNEL" android:value="${channel}" />
+        <activity
+            android:name="__UNIPACK_ACTIVITY_CLASS__"
+            android:configChanges="orientation|keyboardHidden|screenSize|mcc|mnc|fontScale|keyboard|smallestScreenSize|screenLayout|uiMode"
+            android:exported="true"
+            __UNIPACK_ACTIVITY_THEME__
+            android:windowSoftInputMode="adjustResize"
+            tools:replace="android:exported,android:theme,android:configChanges,android:windowSoftInputMode">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

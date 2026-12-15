@@ -1,0 +1,289 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "project",
+    "framework",
+    "compilerVersion",
+    "outputDir",
+    "platforms",
+    "environments"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "schemaVersion": {
+      "const": 1
+    },
+    "project": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
+    },
+    "framework": {
+      "enum": [
+        "uni-app",
+        "uni-app-x"
+      ]
+    },
+    "compilerVersion": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sourceDir": {
+      "type": "string",
+      "minLength": 1
+    },
+    "outputDir": {
+      "type": "string",
+      "minLength": 1
+    },
+    "appName": {
+      "type": "string",
+      "minLength": 1
+    },
+    "dcloudAppid": {
+      "type": "string"
+    },
+    "applicationId": {
+      "type": "string"
+    },
+    "appid": {
+      "type": "string"
+    },
+    "versionName": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?:[-+][a-zA-Z0-9.-]+)?$"
+    },
+    "versionCode": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2100000000
+    },
+    "icon": {
+      "type": "string"
+    },
+    "signing": {
+      "type": "string"
+    },
+    "vars": {
+      "$ref": "#/definitions/vars"
+    },
+    "manifest": {
+      "type": "object"
+    },
+    "platforms": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "$ref": "#/definitions/platform"
+      }
+    },
+    "environments": {
+      "type": "object",
+      "required": [
+        "dev",
+        "prod"
+      ],
+      "properties": {
+        "dev": {
+          "$ref": "#/definitions/layer"
+        },
+        "prod": {
+          "$ref": "#/definitions/layer"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false,
+  "definitions": {
+    "vars": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+      },
+      "additionalProperties": {
+        "type": [
+          "string",
+          "number",
+          "boolean"
+        ]
+      }
+    },
+    "layer": {
+      "type": "object",
+      "properties": {
+        "appName": {
+          "type": "string",
+          "minLength": 1
+        },
+        "applicationId": {
+          "type": "string"
+        },
+        "appid": {
+          "type": "string"
+        },
+        "dcloudAppid": {
+          "type": "string"
+        },
+        "versionName": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?:[-+][a-zA-Z0-9.-]+)?$"
+        },
+        "versionCode": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2100000000
+        },
+        "icon": {
+          "type": "string"
+        },
+        "signing": {
+          "type": "string"
+        },
+        "vars": {
+          "$ref": "#/definitions/vars"
+        },
+        "manifest": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": false
+    },
+    "platform": {
+      "type": "object",
+      "required": [
+        "enabled",
+        "channels"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "channels": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "$ref": "#/definitions/channel"
+          }
+        },
+        "appName": {
+          "type": "string",
+          "minLength": 1
+        },
+        "applicationId": {
+          "type": "string"
+        },
+        "appid": {
+          "type": "string"
+        },
+        "dcloudAppid": {
+          "type": "string"
+        },
+        "versionName": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?:[-+][a-zA-Z0-9.-]+)?$"
+        },
+        "versionCode": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2100000000
+        },
+        "icon": {
+          "type": "string"
+        },
+        "signing": {
+          "type": "string"
+        },
+        "vars": {
+          "$ref": "#/definitions/vars"
+        },
+        "manifest": {
+          "type": "object"
+        },
+        "nativeProject": {
+          "type": "string"
+        },
+        "scheme": {
+          "type": "string"
+        },
+        "workspace": {
+          "type": "string"
+        },
+        "project": {
+          "type": "string"
+        },
+        "resourceDirectory": {
+          "type": "string"
+        },
+        "simulator": {
+          "type": "boolean"
+        },
+        "environments": {
+          "type": "object",
+          "properties": {
+            "dev": {
+              "$ref": "#/definitions/layer"
+            },
+            "prod": {
+              "$ref": "#/definitions/layer"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "channel": {
+      "type": "object",
+      "required": [
+        "enabled"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "label": {
+          "type": "string"
+        },
+        "appName": {
+          "type": "string",
+          "minLength": 1
+        },
+        "applicationId": {
+          "type": "string"
+        },
+        "appid": {
+          "type": "string"
+        },
+        "dcloudAppid": {
+          "type": "string"
+        },
+        "versionName": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?:[-+][a-zA-Z0-9.-]+)?$"
+        },
+        "versionCode": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2100000000
+        },
+        "icon": {
+          "type": "string"
+        },
+        "signing": {
+          "type": "string"
+        },
+        "vars": {
+          "$ref": "#/definitions/vars"
+        },
+        "manifest": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

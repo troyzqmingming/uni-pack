@@ -1,0 +1,64 @@
+name: Verify and draft release
+
+on:
+  push:
+    branches: [main, master]
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: uni-pack-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['20.19.0', '24']
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci --include=dev
+      - run: npm test
+
+  draft:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    runs-on: macos-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Validate tag before packaging
+        run: node scripts/draft-release.mjs --check
+      - run: npm ci --include=dev
+      - name: Pack with full prepack test gate
+        run: |
+          mkdir -p "$RUNNER_TEMP/uni-pack-release"
+          npm pack --json --pack-destination "$RUNNER_TEMP/uni-pack-release" > "$RUNNER_TEMP/uni-pack-release/pack.json"
+      - name: Install and verify the actual archive
+        run: |
+          archive="$(node -e 'const fs=require("fs");const path=require("path");const report=process.argv[1];const data=JSON.parse(fs.readFileSync(report));process.stdout.write(path.join(path.dirname(report),data[0].filename));' "$RUNNER_TEMP/uni-pack-release/pack.json")"
+          node scripts/verify-package.mjs "$archive"
+      - name: Create or update unpublished release draft
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/draft-release.mjs "$RUNNER_TEMP/uni-pack-release/pack.json"
