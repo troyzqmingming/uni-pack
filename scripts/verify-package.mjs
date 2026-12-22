@@ -120,6 +120,8 @@ try {
         else assert.equal(fs.existsSync(packaging), false, 'Installing a dependency initialized packaging');
         const installed = path.join(root, 'node_modules/@local/uni-pack');
         const metadata = JSON.parse(fs.readFileSync(path.join(installed, 'package.json'), 'utf8'));
+        for (const relative of ['templates/ios/AppDelegate.swift', 'templates/ios/SceneDelegate.swift', 'templates/ios/Info.plist', 'dist/ios-project.js', 'dist/ios-sdk.js', 'dist/ios-pbx.js', 'dist/signing/ios.js'])
+            assert.ok(fs.statSync(path.join(installed, relative)).isFile(), 'Missing iOS runtime/template: ' + relative);
         assert.equal(metadata.name, '@local/uni-pack');
         assert.equal(metadata.private, true);
         for (const relative of ['src', 'test', 'scripts/build.mjs', 'scripts/verify-package.mjs', 'scripts/draft-release.mjs'])

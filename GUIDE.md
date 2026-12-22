@@ -201,6 +201,48 @@ import { packEnvironment } from '@/config/uni-pack-env.uts'
 
 业务需要显式读取这些值；工具不会替换已有网络请求 URL。该模块仅在暂存工程生成，编辑器可能提示源工程中不存在。若源工程已经有同名文件，工具会拒绝覆盖。
 
+
+### 显式引用项目环境配置
+
+`dev/prod` 沿用原有构建和签名规则。项目可以在自己的 `config.yaml` 中统一维护环境约束与打包对应关系；工具通过 `environmentBinding` 读取明确字段，不猜测业务环境名称、不要求生成额外 JSON 文件。例如项目配置：
+
+```yaml
+environment: testing
+buildEnvironments:
+  dev: testing
+  prod: production
+```
+
+在 `packaging/pack.config.json` 的 `environments.prod` 中配置：
+
+```json
+{
+  "environmentBinding": {
+    "source": {
+      "file": "config.yaml",
+      "format": "yaml",
+      "key": ["buildEnvironments", "prod"]
+    },
+    "file": "config.yaml",
+    "format": "yaml",
+    "key": ["environment"],
+    "verify": [
+      { "file": "common/environment.uts", "export": "APP_ENV" }
+    ]
+  }
+}
+```
+
+工具读取项目 YAML 的 `buildEnvironments.prod`，仅写入暂存副本的 `environment`，然后由项目现有编译钩子生成配置和资源。`environments.dev` 的 source.key 改为 `["buildEnvironments", "dev"]`。目录、字段名和业务环境名称均由项目声明，不是工具约定；项目自己的解析器继续负责业务配置约束。
+
+所有路径相对项目根目录。引用源支持 `json`（兼容 JSON5）、`yaml`、`module`。module 只支持包含注释和一个静态字面量 `export const` 的 TS/UTS/JS 文件，需声明 export；不执行项目模块、不解析动态表达式或 import，也不扫描目录。JSON/YAML 来源不配置 export。`source.key` 是字段路径数组，省略或为空表示引用整个字符串值。
+
+目标支持已有 JSON/YAML 字符串字段；YAML 保留注释，JSON 重新格式化。源与目标可以是同一个文件，但必须使用相同的 JSON/YAML 格式，且两个字段路径不能相同或互相包含，防止覆盖引用源。路径不得越界、经过符号链接或指向打包排除目录；YAML 别名不支持。
+
+配置可放在公共、平台、渠道或环境层，沿用既有覆盖顺序；每处声明均需完整填写 source/file/format/key。未声明时保持原有行为。`check` 与 `build --dry-run` 展示引用位置、当前值和生效值，不写项目文件。启用绑定后还传递 `UNI_PACK_BUSINESS_ENV`，vars 不得覆盖 BUSINESS_ENV。
+
+归档前核对暂存源引用、目标字段和 verify 声明模块的字面量导出；缺失或不一致时失败，保留已有产物。verify 模块同样只支持单个静态字面量导出，可由现有编译钩子生成。报告记录业务环境、引用来源和校验结果。该校验针对编译后的源配置，不代表已审计二进制中的实际网络地址。
+
 ## 5. 本机路径、证书与密码
 
 pack.local.json 不随项目提交。以下字段为示例路径，应替换为实际文件；本文件只允许 signing，旧 tools 配置必须迁移到机器环境变量。
@@ -295,7 +337,7 @@ export UNIPACK_XCRUN="/usr/bin/xcrun"
 
 可按实际安装位置调整变量。常用 Android/Gradle 标准变量也兼容：`ANDROID_SDK_ROOT`/`ANDROID_HOME`、`GRADLE_HOME`、`GRADLE_USER_HOME`、`JAVA_HOME`。`UNIPACK_DCLOUD_ANDROID_SDK` 直接指定完整 DCloud Android SDK；旧 UNIPACK_ANDROID_VAPOR_SDK 仍作为别名。未指定时，从 UNIPACK_UNI_APP_X_SDK_ROOT（或 UNIPACK_TOOLS_DIR/uni-app-x）下按 android/<compilerVersion>、android/<主.次版本> 顺序查找；精确目录优先，不依据目录名判定真实版本。`UNIPACK_GRADLE_BIN` 可直接指定 Gradle 可执行文件，优先于 `UNIPACK_GRADLE_HOME`。
 
-Android 安装脚本只读取机器环境，不读取项目配置或自动运行项目 doctor。通用根目录下 Gradle 默认子目录为 gradle，可通过 UNIPACK_GRADLE_HOME 指定任何实际安装目录。UNIPACK_UNZIP 指定原生包读取工具。UNIPACK_XCODEBUILD、UNIPACK_XCRUN、UNIPACK_PLUTIL、UNIPACK_CODESIGN 用于 iOS；UNIPACK_OPENSSL 用于鸿蒙 Profile 检查。所有变量见环境示例。check 和 dry-run 不要求工具链安装；doctor/build 仅要求所选平台需要的工具。新终端读取配置：
+Android 安装脚本只读取机器环境，不读取项目配置或自动运行项目 doctor。通用根目录下 Gradle 默认子目录为 gradle，可通过 UNIPACK_GRADLE_HOME 指定任何实际安装目录。UNIPACK_UNZIP 指定原生包读取工具。UNIPACK_XCODEBUILD、UNIPACK_XCRUN、UNIPACK_PLUTIL、UNIPACK_CODESIGN 用于 iOS；UNIPACK_DCLOUD_IOS_SDK 指定 iOS SDK，UNIPACK_SECURITY 和 UNIPACK_IOS_PROFILES_HOME 用于真机签名检查；UNIPACK_OPENSSL 用于鸿蒙 Profile 检查。所有变量见环境示例。check 和 dry-run 不要求工具链安装；doctor/build 仅要求所选平台需要的工具。新终端读取配置：
 
 ```sh
 source ~/.zshrc   # 使用 zsh 时
@@ -455,7 +497,7 @@ APK 只安装；鸿蒙 HAP 安装后会启动主 Ability；iOS APP 目录安装�
 
 - 传统 uni-app Android：配置已集成相应 SDK 的 nativeProject。当前适配器要求 app 模块和 release 构建入口；自定义多 flavor 工程需提供只构建目标变体的模板。
 - 原生 UTS 插件：Android 导出发现生成的 Kotlin 插件时会阻止构建，避免遗漏，当前未自动集成。
-- iOS：在 platforms.ios 配置 nativeProject、scheme、project 或 workspace、resourceDirectory；原生工程须已集成 SDK、模块及资源引用。dev 可用 simulator=true，prod 需要已安装的发布签名和描述文件。
+- iOS：uni-app x 蒸汽模式默认自动生成或复用业务项目同级 `<目录名>-ios`；dev 默认模拟器，prod 需要已安装的发布签名和描述文件。`nativeProject` 可指定自行集成的原生工程，scheme/project/workspace/resourceDirectory 在多候选时显式配置。详见 README 的 iOS 自动生成章节。
 - 小程序：设置对应平台 AppID 并启用平台。uni-app x 当前 CLI 适配只开放微信；传统 uni-app 使用项目中已安装且锁定版本的官方 Vite 编译器。
 - Web：输出静态目录，不自动部署。
 - 顶层 icon 自动注入目前只适用于 Android/鸿蒙 PNG；iOS 使用原生 asset catalog，小程序图标在平台后台管理。
@@ -554,4 +596,4 @@ src/
 
 默认升级方式是在业务项目安装新的固定版本 Release URL 并提交锁文件。标签触发测试、打包和独立安装验收，只创建草稿；维护者检查后手动发布，已发布资产不可覆盖。公开仓库和发布流程见 README 第 8 节。当前没有自动迁移配置的 upgrade 命令。
 
-当前已完成打包回归测试，鸿蒙 dev HAP 有实际构建和 SDK 验签记录。iOS、传统 uni-app Android 及生产签名包尚未完成实包验收；安装和命令检查不能替代实际构建结果。验证详情见 [VERIFICATION.md](VERIFICATION.md)。
+当前已完成打包回归测试，鸿蒙 dev HAP 有实际构建和 SDK 验签记录。iOS 生产签名包、传统 uni-app Android 及其他生产签名包尚未完成实包验收；安装和命令检查不能替代实际构建结果。验证详情见 [VERIFICATION.md](VERIFICATION.md)。

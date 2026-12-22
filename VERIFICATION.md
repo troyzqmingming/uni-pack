@@ -1,5 +1,37 @@
 # 验证记录
 
+直接读取项目 config.yaml（本轮）：
+
+- 环境绑定允许源与目标使用同一 JSON/YAML 文件，要求格式一致、字段路径不相同且不互相包含；同时识别同一物理文件的硬链接，防止覆盖引用源。
+- nanfang packaging 直接引用 config.yaml 的 buildEnvironments.dev/prod，写入暂存副本 environment。项目原有 YAML 配置约束保持不变；入口继续调用 readProjectConfig 校验，但不再生成环境 JSON。
+- 移除 common/build-environments.json 生成函数、入口调用、监视排除项及已生成的适配文件；同步项目测试和说明。
+- uni-pack 完整回归 126 项通过；nanfang app-config 相关 3 项测试通过。新增覆盖同文件 YAML/JSON、生效值及注释保留、源字段变化、字段重叠/格式冲突与硬链接。
+- nanfang check 和包装入口 dev dry-run 通过；prod/dev 暂存副本真实运行 compilerAssets，APP_ENV 与 config.yaml 对应字段一致。原始 YAML、common/config.uts、common/environment.uts 比对未改变，无中间 JSON 再生成。
+- 未重新构建完整 APK/HAP/IPA；校验范围为配置与资源生成流程。
+
+
+显式环境引用（本轮）：
+
+- 新增 environmentBinding：按项目显式声明的文件、导出变量和字段读取业务环境值，支持 JSON/JSON5、YAML 和单一静态字面量模块；不维护业务环境名称映射、不执行项目模块。
+- 只覆盖暂存配置，归档前核对引用源、目标字段与生成模块；配置失效、越界/符号链接、缺少字段或校验不一致时失败。引用失效在获取构建锁前拦截，失败构建保留原产物。
+- check/dry-run 与批次/产物报告包含业务环境和引用信息；新增 YAML 运行依赖并锁定版本。
+- 完整 npm test：123 项通过，0 失败。包含显式引用、任意变量/字段名称、多种源格式、暂存隔离、编译钩子不一致拦截、报告与锁清理测试。
+- nanfang packaging 已配置现有环境文件的显式引用；全目标 prod check、Android/鸿蒙 prod dry-run 通过。
+- 对 nanfang 分别创建 prod/dev 暂存工程，实际运行现有 compilerAssets 资源准备钩子：分别生成 production/testing 的 APP_ENV，与资源元数据及所引用配置一致。原项目 config.yaml、环境入口及环境源文件逐字比对未变。
+- 本轮未重新构建完整 APK/HAP/IPA，未验证设备上的最终网络请求；编译后检查针对源配置与生成模块，不等于二进制接口审计。
+
+
+2026-12-17（通用 iOS 自动准备与模拟器实包）：
+
+- 工具中新增蒸汽模式 iOS SDK 能力解析、同级原生工程生成/复用、管理文件摘要保护；通用实现不包含测试业务名称、AppID 或绝对路径。
+- SDK 路径来自机器环境；业务标识、渠道、版本、签名引用来自 packaging/ 与 manifest。资源和原生模块在隔离的暂存副本中构建，不改写共享 SDK。
+- dev 默认模拟器 APP；prod 使用手动签名归档并导出 IPA，增加描述文件/证书检查及最终 IPA 信息和动态库依赖校验。
+- 修复实测发现的 framework 安装名错误、静态库重复链接和 SDK 启动 AppID 缺失；增加回归保护。
+- 在 Xcode 27.3、已有 iOS 18.6 模拟器与本机蒸汽 SDK 上，测试业务完成真实资源导出、自动生成同级工程、模块与主应用编译、产物验证、模拟器安装启动，业务页面显示正常。
+- Node.js 24.18.0 与本机 Node.js 20.20.2 均通过 111 项回归测试，其中 15 项新增 iOS 测试；最低版本 20.19.0 继续由 CI 矩阵验证。
+- 首版自动集成支持基础模块与常用无额外注册规则模块；未知模块、第三方 UTS 插件、Pods/SPM 和应用扩展需自行集成的原生工程。
+- 生产 IPA 尚未实包验收：测试项目未配置 iOS 发布签名。没有提交、推送或发布。
+
 2026-12-15（项目内安装与 GitHub Release 草稿）：
 
 - 默认文档改为在业务项目安装固定版本的预编译 Release tgz，通过 npm exec --no 调用；包名、0.3.0 版本和 private: true 保持不变，SDK/packaging 边界不变。

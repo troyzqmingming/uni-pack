@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { parseEnv } from 'node:util';
 import { executeCommand } from './runtime.js';
+import { environmentPlan } from './environment.js';
 import type { RunOptions } from './runtime.js';
 import JSON5 from 'json5';
 import { Ajv } from 'ajv';
@@ -103,7 +104,7 @@ export function validate(config: Config): void {
         ])
     ]) {
         for (const key of Object.keys(vars || {}))
-            if (['ENV', 'PLATFORM', 'CHANNEL'].includes(key))
+            if (['ENV', 'PLATFORM', 'CHANNEL', 'BUSINESS_ENV'].includes(key))
                 throw new Error(`vars 不允许覆盖构建标识: ${key}`);
             else if (/password|private.?key|secret|access.?token/i.test(key))
                 throw new Error(`vars 是公开参数，不允许保存秘密: ${key}`);
@@ -196,7 +197,8 @@ function layer(value: Layer): Layer {
         'icon',
         'signing',
         'vars',
-        'manifest'
+        'manifest',
+        'environmentBinding'
     ].includes(k)));
 }
 /** Read identity from the project's manifest for every resolution, never copy it into pack config. */
@@ -254,6 +256,7 @@ export function resolveTarget(ctx: Context, platform: string, channel: string, e
         throw new Error('项目 manifest.json 或打包配置需声明有效的 versionName');
     if (!Number.isInteger(t.versionCode) || t.versionCode < 1 || t.versionCode > 2100000000)
         throw new Error('项目 manifest.json 或打包配置需声明有效的 versionCode（1..2100000000 的整数）');
+    t.businessEnvironment = environmentPlan(ctx, t)?.value;
     return t;
 }
 export function select(ctx: Context, args: Selection): Target[] {

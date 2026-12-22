@@ -2,8 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { X509Certificate } from 'node:crypto';
 import { localPath, run, signing, treeFiles, writeJSON } from '../core.js';
-import { androidBuildTools } from '../android-sdk.js';
+import { androidBuildTools, addAndroidNetworkModule } from '../android-sdk.js';
 import { tools } from '../toolchain.js';
+import { applyAndroidIcons } from '../app-icons.js';
 import { validateAndroidBadging, validateAndroidCertificate } from '../validation.js';
 import { commandEnv, copyNative, publishResource } from './shared.js';
 import type { Artifact, Context, Target } from '../types.js';
@@ -14,6 +15,7 @@ export async function buildAndroid(ctx: Context, t: Target, work: string, offlin
     if (!t.platformConfig.nativeProject && fs.existsSync(pluginRoot) && treeFiles(pluginRoot).some(f => f.endsWith('.kt')))
         throw new Error('发现生成的原生 UTS 插件；需使用已集成插件的 nativeProject，禁止静默遗漏');
     await copyNative(ctx, t, native);
+    addAndroidNetworkModule(ctx, t, native, resource);
     const assets = 'app/src/main/assets/apps';
     const resourceDestination = path.join(native, assets, t.dcloudAppid!);
     fs.rmSync(resourceDestination, { recursive: true, force: true });
@@ -76,15 +78,7 @@ export async function buildAndroid(ctx: Context, t: Target, work: string, offlin
     const gradleProps = path.join(native, 'gradle.properties');
     const previousProperties = fs.existsSync(gradleProps) ? fs.readFileSync(gradleProps, 'utf8') : '';
     fs.writeFileSync(gradleProps, previousProperties + '\norg.gradle.java.installations.fromEnv=UVUE_COMPILE_JAVA_HOME\norg.gradle.java.installations.auto-download=false\n');
-    if (t.icon) {
-        const iconDest = path.join(native, 'app/src/main/res/drawable');
-        fs.mkdirSync(iconDest, { recursive: true });
-        if (!t.icon.toLowerCase().endsWith('.png'))
-            throw new Error('Android 自定义图标目前要求 PNG');
-        fs.copyFileSync(localPath(ctx, t.icon), path.join(iconDest, 'uni_pack_icon.png'));
-        const mf = path.join(native, 'app/src/main/AndroidManifest.xml');
-        fs.writeFileSync(mf, fs.readFileSync(mf, 'utf8').replace('<application', '<application android:icon="@drawable/uni_pack_icon"'));
-    }
+    applyAndroidIcons(ctx, t, path.join(source, ctx.config.sourceDir || '.'), native);
     const init = path.join(work, 'uni-pack.init.gradle');
     fs.writeFileSync(init, `allprojects { p -> p.afterEvaluate { if (p.plugins.hasPlugin('com.android.application')) { def c = new groovy.json.JsonSlurper().parse(new File(System.getenv('UNI_PACK_CONFIG'))); p.android.buildToolsVersion = c.buildToolsVersion; p.android.defaultConfig.applicationId = c.applicationId; p.android.defaultConfig.versionCode = ${t.versionCode}; p.android.defaultConfig.versionName = '${t.versionName}'; p.android.defaultConfig.resValue 'string', 'app_name', c.appNames['${t.channel}']; p.android.defaultConfig.manifestPlaceholders += [channel:'${t.channel}',dcloudAppId:'${t.dcloudAppid}']; def s=p.android.signingConfigs.maybeCreate('uniPack'); s.storeFile=new File(c.signing.storeFile); s.storePassword=System.getenv(c.signing.storePasswordEnv); s.keyAlias=c.signing.alias; s.keyPassword=System.getenv(c.signing.keyPasswordEnv); p.android.buildTypes.release.signingConfig=s; p.android.productFlavors.all { it.applicationIdSuffix = ''; it.applicationId = c.applicationId; it.resValue 'string','app_name',c.appNames['${t.channel}'] } } } }\n`);
     const args = ['--no-daemon', '-p', native, '-I', init];

@@ -16,7 +16,8 @@ export function commandEnv(ctx: Context, t: Target): NodeJS.ProcessEnv {
         UNI_PACK_ENV: t.env,
         UNI_PACK_PLATFORM: t.platform,
         UNI_PACK_CHANNEL: t.channel,
-        ...Object.fromEntries(Object.entries(t.vars).map(([k, v]) => ['UNI_PACK_' + k, String(v)]))
+        ...Object.fromEntries(Object.entries(t.vars).map(([k, v]) => ['UNI_PACK_' + k, String(v)])),
+        ...(t.businessEnvironment ? { UNI_PACK_BUSINESS_ENV: t.businessEnvironment } : {})
     };
 }
 export async function publishResource(ctx: Context, t: Target, work: string, platform: string): Promise<string> {

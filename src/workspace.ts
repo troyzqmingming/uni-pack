@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { merge, readJSON, writeJSON } from './core.js';
 import type { Context, Target } from './types.js';
+import { applyEnvironment } from './environment.js';
 function workspaceCopyOptions(ctx: Context) {
     const excluded = new Set(['.git', '.offline', '.pack', 'unpackage', 'node_modules']);
     const src = ctx.root;
@@ -24,6 +25,7 @@ function finishWorkspace(ctx: Context, t: Target, work: string): void {
     const source = path.join(work, 'source');
     if (fs.existsSync(path.join(ctx.root, 'node_modules')))
         fs.symlinkSync(path.join(ctx.root, 'node_modules'), path.join(source, 'node_modules'), 'dir');
+    applyEnvironment(ctx, t, source);
     const stageSrc = path.resolve(source, ctx.config.sourceDir || '.');
     const manifest = merge(readJSON(path.join(stageSrc, 'manifest.json')), t.manifest || {});
     manifest.name = t.appName;

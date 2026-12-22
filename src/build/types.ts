@@ -1,3 +1,4 @@
+import type { EnvironmentPlan, EnvironmentVerification } from '../environment.js';
 import type { CommandRecord } from '../runtime.js';
 import type { Environment } from '../types.js';
 export type BuildStatus = 'preflight' | 'running' | 'success' | 'failed' | 'cancelled';
@@ -31,6 +32,9 @@ export interface TargetBuildReport {
     platform: string;
     channel: string;
     env: Environment;
+    businessEnvironment?: string;
+    environmentBinding?: EnvironmentPlan;
+    environmentVerification?: EnvironmentVerification;
     status: TargetStatus;
     commands: CommandRecord[];
     phase?: string;
@@ -84,6 +88,9 @@ export interface ArtifactBuildReport {
     platform: string;
     channel: string;
     env: Environment;
+    businessEnvironment?: string;
+    environmentBinding?: EnvironmentPlan;
+    environmentVerification?: EnvironmentVerification;
     applicationId?: string;
     appid?: string;
     appName: string;

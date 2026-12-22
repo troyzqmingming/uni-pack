@@ -4,6 +4,7 @@ import os from 'node:os';
 import crypto from 'node:crypto';
 import { doctor } from './preflight.js';
 import { makeWorkspaceAsync } from './workspace.js';
+import { environmentPlan, verifyEnvironment } from './environment.js';
 import { buildAdapter } from './platforms/index.js';
 import { redact, signing, TOOL_VERSION, buildTimestamp, artifactStem } from './core.js';
 import { duration } from './runtime.js';
@@ -22,6 +23,8 @@ export async function build(ctx: Context, targets: Target[], options: BuildOptio
         if (value !== undefined && (!Number.isFinite(value) || value <= 0))
             throw new Error('命令超时和心跳间隔必须大于 0');
     options.signal?.throwIfAborted();
+    // Resolve references before acquiring the lock: invalid inputs must not leave an owner lock.
+    const environmentPlans = targets.map(t => environmentPlan(ctx, t));
     const state = path.join(ctx.root, '.pack');
     fs.mkdirSync(state, { recursive: true });
     const lock = path.join(state, 'build.lock'), fd = acquireLock(lock, ctx.root);
@@ -37,10 +40,12 @@ export async function build(ctx: Context, targets: Target[], options: BuildOptio
         buildTime: timestamp,
         timeZone: 'Asia/Shanghai',
         status: 'preflight',
-        targets: targets.map(t => ({
+        targets: targets.map((t, index) => ({
             platform: t.platform,
             channel: t.channel,
             env: t.env,
+            businessEnvironment: t.businessEnvironment,
+            environmentBinding: environmentPlans[index],
             status: 'not-executed',
             commands: []
         }))
@@ -133,6 +138,10 @@ export async function build(ctx: Context, targets: Target[], options: BuildOptio
             entry.stagedSourceSHA256 = stagedSourceSHA256;
             await checkpoint();
             const artifacts = await buildAdapter(ctx, t, work, options.offlineDeps);
+            entry.phase = '校验业务环境';
+            saveReport();
+            emit(`${prefix} ▶ ${entry.phase}${t.businessEnvironment ? ': ' + t.businessEnvironment : ''}`);
+            entry.environmentVerification = verifyEnvironment(ctx, t, path.join(work, 'source'));
             await checkpoint();
             entry.phase = '归档已验证产物';
             saveReport();
@@ -145,6 +154,8 @@ export async function build(ctx: Context, targets: Target[], options: BuildOptio
                 stagedSourceSHA256,
                 provenance: evidence,
                 commands: entry.commands,
+                environmentBinding: entry.environmentBinding,
+                environmentVerification: entry.environmentVerification,
                 checkpoint
             });
             entry.status = 'success';

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
-import {androidNativePlan,prepareAndroidNative,androidBuildTools,checkAndroidGradle} from '../dist/android-sdk.js';
+import {androidNativePlan,prepareAndroidNative,addAndroidNetworkModule,androidBuildTools,checkAndroidGradle} from '../dist/android-sdk.js';
 
 function fixture(t, {api=34,java=17,gradle='8.10.2',compiler='6.12.20400101',module='runtime-sample'}={}) {
  const base=fs.mkdtempSync(path.join(os.tmpdir(),'unipack-sdk-')),sdk=path.join(base,'any-sdk-directory'),root=path.join(sdk,'xvnativeproject');
@@ -66,4 +66,20 @@ test('generic SDK installer accepts new archive root names and retains templates
  const code="import zipfile; z=zipfile.ZipFile(r'"+archive+"','w'); [(z.writestr('future-sdk/'+n,'data')) for n in ['SDK/libs/runtime.aar','plugins/plugin.jar','xvnativeproject/gradle/libs.versions.toml']]; z.close()";
  assert.equal(spawnSync('/usr/bin/python3',['-c',code]).status,0);
  const r=spawnSync('/usr/bin/python3',['install_uniappx_sdk.py'],{cwd:new URL('../scripts/',import.meta.url),env:{...process.env,UNIPACK_DCLOUD_ANDROID_ARCHIVE:archive,UNIPACK_DCLOUD_ANDROID_SDK:out},encoding:'utf8'});assert.equal(r.status,0,r.stderr);assert.ok(fs.existsSync(path.join(out,'xvnativeproject/gradle/libs.versions.toml')));
+});
+
+test('offline network integration follows compiled modules and fails when its SDK library is missing',async t=>{
+ const f=fixture(t),dest=path.join(f.base,'prepared'),resource=path.join(f.base,'resource');
+ await prepareAndroidNative(f.ctx,f.target,dest);
+ const file=path.join(dest,'app/build.gradle'),original=fs.readFileSync(file,'utf8');
+ const manifest=path.join(resource,'www/manifest.json');
+ f.write(manifest,JSON.stringify({app:{distribute:{modules:{}}}}));
+ addAndroidNetworkModule(f.ctx,f.target,dest,resource);assert.equal(fs.readFileSync(file,'utf8'),original);
+ f.write(manifest,JSON.stringify({app:{distribute:{modules:{'uni-network':{}}}}}));
+ assert.throws(()=>addAndroidNetworkModule(f.ctx,f.target,dest,resource),/uni-network/);
+ const aar=path.join(f.sdk,'SDK/libs/uni-network-release.aar');f.write(aar,'network');
+ addAndroidNetworkModule(f.ctx,f.target,dest,resource);
+ const script=fs.readFileSync(file,'utf8');assert.ok(script.includes(aar));assert.ok(script.includes('com.squareup.okhttp3:okhttp:3.12.12'));
+ assert.ok(!script.includes('optional-advertising'));
+ assert.equal(fs.readFileSync(path.join(f.root,f.module,'build.gradle'),'utf8').includes('uni-network-release.aar'),false);
 });

@@ -17,20 +17,21 @@ export function tools(ctx: Context, platforms?: string[]): Record<string, string
     const toolsRoot = () => envPath('UNIPACK_TOOLS_DIR');
     const cacheRoot = () => envPath('UNIPACK_CACHE_HOME');
     const sdkRoot = () => envPath('UNIPACK_UNI_APP_X_SDK_ROOT') || under(toolsRoot(), 'uni-app-x');
-    const sdkDirectory = () => {
-        const direct = envPath('UNIPACK_DCLOUD_ANDROID_SDK', 'UNIPACK_ANDROID_VAPOR_SDK');
+    const sdkDirectory = (platform = 'android') => {
+        const direct = platform === 'ios' ? envPath('UNIPACK_DCLOUD_IOS_SDK') : envPath('UNIPACK_DCLOUD_ANDROID_SDK', 'UNIPACK_ANDROID_VAPOR_SDK');
         if (direct) return direct;
         const base = sdkRoot();
         if (!base || !/^[0-9]+\.[0-9]+(?:\.[0-9A-Za-z_-]+)*$/.test(ctx.config.compilerVersion)) return '';
         const versions = [ctx.config.compilerVersion, ctx.config.compilerVersion.split('.').slice(0, 2).join('.')];
-        const candidates = versions.map(version => under(base, `android/${version}`));
+        const candidates = versions.map(version => under(base, `${platform}/${version}`));
         return candidates.find(file => fs.existsSync(file)) || candidates[0];
     };
     const resolve: Record<string, () => string> = {
         hbuilder: () => envPath('UNIPACK_HBUILDER_CLI'),
         extensions: () => ctx.config.framework === 'uni-app-x' ? envPath('UNIPACK_HBUILDER_EXTENSIONS_HOME', 'HBUILDERV_EXTENSIONS_HOME') : '',
         androidSdk: () => envPath('UNIPACK_ANDROID_SDK_ROOT', 'ANDROID_SDK_ROOT', 'ANDROID_HOME') || under(toolsRoot(), 'android-sdk'),
-        dcloudAndroidSdk: sdkDirectory,
+        dcloudAndroidSdk: () => sdkDirectory(),
+        dcloudIosSdk: () => sdkDirectory('ios'),
         gradle: () => envPath('UNIPACK_GRADLE_BIN') || under(envPath('UNIPACK_GRADLE_HOME', 'GRADLE_HOME') || under(toolsRoot(), 'gradle'), 'bin/gradle'),
         gradleCache: () => envPath('UNIPACK_GRADLE_USER_HOME', 'GRADLE_USER_HOME') || under(cacheRoot(), 'gradle'),
         androidUserHome: () => envPath('UNIPACK_ANDROID_USER_HOME', 'ANDROID_USER_HOME') || under(cacheRoot(), 'android-user'),
@@ -43,6 +44,8 @@ export function tools(ctx: Context, platforms?: string[]): Record<string, string
         openssl: () => envPath('UNIPACK_OPENSSL'),
         plutil: () => envPath('UNIPACK_PLUTIL'),
         codesign: () => envPath('UNIPACK_CODESIGN'),
+        security: () => envPath('UNIPACK_SECURITY'),
+        iosProfiles: () => envPath('UNIPACK_IOS_PROFILES_HOME'),
     };
     const selected = new Set<string>();
     for (const platform of platforms || []) {
@@ -51,7 +54,7 @@ export function tools(ctx: Context, platforms?: string[]): Record<string, string
         const keys: Record<string, string[]> = {
             android: ['androidSdk', 'gradle', 'gradleCache', 'androidUserHome', 'java', 'compileJava', 'unzip', ...(ctx.config.framework === 'uni-app-x' ? ['dcloudAndroidSdk'] : [])],
             harmony: ['deveco', 'unzip', 'openssl'],
-            ios: ['xcodebuild', 'xcrun', 'plutil', 'codesign', 'unzip'],
+            ios: ['xcodebuild', 'xcrun', 'plutil', 'codesign', 'security', 'iosProfiles', 'unzip', 'dcloudIosSdk'],
         };
         for (const name of keys[platform] || []) selected.add(name);
     }
@@ -69,6 +72,7 @@ export function requireTools(bin: Record<string, string>, ...names: string[]): v
         deveco: 'UNIPACK_DEVECO_HOME', xcodebuild: 'UNIPACK_XCODEBUILD', xcrun: 'UNIPACK_XCRUN',
         unzip: 'UNIPACK_UNZIP',
         openssl: 'UNIPACK_OPENSSL', plutil: 'UNIPACK_PLUTIL', codesign: 'UNIPACK_CODESIGN',
+        security: 'UNIPACK_SECURITY', iosProfiles: 'UNIPACK_IOS_PROFILES_HOME',
     };
     for (const name of names)
         if (!bin[name]) throw new Error(`缺少工具链环境变量: ${variables[name] || name}`);

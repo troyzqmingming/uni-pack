@@ -3,6 +3,7 @@ export type Environment = 'dev' | 'prod';
 export type Framework = 'uni-app' | 'uni-app-x';
 export type Values = Record<string, string | number | boolean>;
 export interface Layer {
+    environmentBinding?: EnvironmentBinding;
     appName?: string;
     applicationId?: string;
     appid?: string;
@@ -28,6 +29,13 @@ export interface Platform extends Layer {
     project?: string;
     resourceDirectory?: string;
     simulator?: boolean;
+}
+export interface EnvironmentBinding {
+    file: string;
+    format: 'json' | 'yaml';
+    key: string[];
+    source: { file: string; format: 'json' | 'yaml' | 'module'; export?: string; key?: string[] };
+    verify?: { file: string; export: string }[];
 }
 export interface Config extends Layer {
     schemaVersion: 1;
@@ -63,6 +71,7 @@ export interface Selection {
     all?: boolean;
 }
 export interface Target extends Layer {
+    businessEnvironment?: string;
     platform: string;
     channel: string;
     env: Environment;

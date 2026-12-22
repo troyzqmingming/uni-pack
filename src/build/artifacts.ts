@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import type { EnvironmentPlan, EnvironmentVerification } from '../environment.js';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { artifactStem, outputDirectory, treeFiles, writeJSON, TOOL_VERSION } from '../core.js';
@@ -21,6 +22,8 @@ export function checkOutput(ctx: Context, target: Target, overwrite = false): vo
     }
 }
 interface PublishOptions {
+    environmentBinding?: EnvironmentPlan;
+    environmentVerification?: EnvironmentVerification;
     id: string;
     timestamp: string;
     overwrite?: boolean;
@@ -81,6 +84,9 @@ export async function publishArtifacts(ctx: Context, target: Target, artifacts: 
             platform: target.platform,
             channel: target.channel,
             env: target.env,
+            businessEnvironment: target.businessEnvironment,
+            environmentBinding: options.environmentBinding,
+            environmentVerification: options.environmentVerification,
             applicationId: target.applicationId,
             appid: target.appid,
             appName: target.appName,

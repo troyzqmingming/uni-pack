@@ -24,3 +24,9 @@
 工具链只通过终端环境变量配置，参考工具包 templates/toolchain.env.example；本目录和密码文件不能配置工具链。密码文件只允许声明 signing 引用的变量，不修改进程全局环境。
 
 本目录是唯一配置入口，项目根目录的旧配置必须迁移并删除。配置字段采用白名单，保留构建标识 ENV/PLATFORM/CHANNEL 不得被 vars 覆盖。sourceDir/outputDir 必须是项目相对路径，不能指向保留目录或通过软链接越界；packaging/ 必须是实际目录，配置文件不能链接到目录外。
+
+iOS 自动生成仅用于 uni-app x 蒸汽模式：无需填写 nativeProject，工具在业务根目录同级检查/生成 `<目录名>-ios`，构建期间在暂存副本同步资源。dev 默认模拟器 APP，prod 使用本地 iosRelease 签名引用导出 IPA；SDK 与 Xcode 路径只通过机器环境配置。已有自行维护的原生工程可显式指定 nativeProject。详细支持范围及 npm 命令见工具包 README。
+
+业务环境可在 pack.config.json 各环境层通过 environmentBinding 显式引用项目已有文件与变量：source 声明 file/format/export/key，目标 file/format/key 指定暂存配置字段，verify 可声明编译后生成模块的导出变量。工具不猜测业务环境命名；仅改暂存副本，归档前校验。完整示例见工具 GUIDE.md 的“显式引用项目环境配置”。
+
+项目已在 config.yaml 维护环境对应关系时，source 可直接引用该 YAML 的具体字段，目标也可写同一 YAML 的其他字段；要求格式一致、字段路径不重叠。无需 env.json 或 build-environments.json 中间文件，业务约束由项目自己的 YAML 解析器维护。

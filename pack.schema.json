@@ -95,6 +95,9 @@
         }
       },
       "additionalProperties": false
+    },
+    "environmentBinding": {
+      "$ref": "#/definitions/environmentBinding"
     }
   },
   "additionalProperties": false,
@@ -148,6 +151,9 @@
         },
         "manifest": {
           "type": "object"
+        },
+        "environmentBinding": {
+          "$ref": "#/definitions/environmentBinding"
         }
       },
       "additionalProperties": false
@@ -232,6 +238,9 @@
             }
           },
           "additionalProperties": false
+        },
+        "environmentBinding": {
+          "$ref": "#/definitions/environmentBinding"
         }
       },
       "additionalProperties": false
@@ -281,9 +290,118 @@
         },
         "manifest": {
           "type": "object"
+        },
+        "environmentBinding": {
+          "$ref": "#/definitions/environmentBinding"
         }
       },
       "additionalProperties": false
+    },
+    "environmentBinding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "file",
+        "format",
+        "key",
+        "source"
+      ],
+      "properties": {
+        "file": {
+          "type": "string",
+          "minLength": 1
+        },
+        "format": {
+          "enum": [
+            "json",
+            "yaml"
+          ]
+        },
+        "key": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "verify": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "file",
+              "export"
+            ],
+            "properties": {
+              "file": {
+                "type": "string",
+                "minLength": 1
+              },
+              "export": {
+                "type": "string",
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+              }
+            }
+          }
+        },
+        "source": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "file",
+            "format"
+          ],
+          "properties": {
+            "file": {
+              "type": "string",
+              "minLength": 1
+            },
+            "format": {
+              "enum": [
+                "json",
+                "yaml",
+                "module"
+              ]
+            },
+            "export": {
+              "type": "string",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+            },
+            "key": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "format": {
+                    "const": "module"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "export"
+                ]
+              },
+              "else": {
+                "not": {
+                  "required": [
+                    "export"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      }
     }
   }
 }

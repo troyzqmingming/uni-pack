@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { environmentPlan } from './environment.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
@@ -8,6 +9,7 @@ import { doctor } from './preflight.js';
 import { install } from './install.js';
 import { build } from './build.js';
 import { stopBuild } from './stop.js';
+import { iosNativePlan, iosNativePreview } from './ios-project.js';
 export async function main(argv = process.argv.slice(2)): Promise<void> {
     const { values: v, positionals } = parseArgs({
         args: argv,
@@ -155,7 +157,9 @@ Ctrl+C 停止构建和子进程，保存日志与报告并释放构建锁。
                 env: t.env,
                 applicationId: t.applicationId,
                 appid: t.appid,
-                appName: t.appName
+                appName: t.appName,
+                businessEnvironment: t.businessEnvironment,
+                environmentBinding: environmentPlan(ctx, t)
             }))
         });
         return;
@@ -170,7 +174,8 @@ Ctrl+C 停止构建和子进程，保存日志与报告并释放构建锁。
             status: 'ready',
             platform: v.platform,
             env: v.env || 'dev',
-            targets: targets.map(t => t.channel)
+            targets: targets.map(t => t.channel),
+            ios: targets.filter(t => t.platform === 'ios').map(t => iosNativePlan(ctx, t))
         });
         return;
     }
@@ -192,7 +197,7 @@ Ctrl+C 停止构建和子进程，保存日志与报告并释放构建锁。
                 dryRun: true,
                 buildTime: timestamp,
                 timeZone: 'Asia/Shanghai',
-                targets: targets.map(({ platformConfig, manifest, ...target }) => ({ ...target, artifactStem: artifactStem({ ...target, platformConfig }, timestamp) }))
+                targets: targets.map(({ platformConfig, manifest, ...target }) => ({ ...target, environmentBinding: environmentPlan(ctx, { ...target, platformConfig }), artifactStem: artifactStem({ ...target, platformConfig }, timestamp), ...(target.platform === 'ios' ? { native: iosNativePreview(ctx, { ...target, platformConfig, manifest }) } : {}) }))
             });
             return;
         }

@@ -206,6 +206,8 @@ packaging/
 
 仅需差异时才在打包配置覆盖这些值。优先级为：平台环境 → 公共环境 → 渠道 → 平台 → 公共配置 → manifest。`vars` 是公开客户端参数，不放密码或令牌。
 
+已有业务环境配置可通过 `environmentBinding` 显式引用 JSON/YAML 字段或 TS/UTS/JS 静态导出，在暂存工程应用并于归档前校验；不自动猜测环境名称。项目已有 config.yaml 时可直接读取其环境字段并覆盖同一暂存 YAML 的其他字段，无需额外生成环境 JSON。配置示例见 [GUIDE.md](GUIDE.md#显式引用项目环境配置)。
+
 ## 5. 检查并构建第一个开发包
 
 以下命令在**业务项目根目录**执行。渠道按自己的配置替换：
@@ -297,7 +299,7 @@ npm exec --no -- uni-pack build --platform android --channel xiaomi --env prod
 
 - **鸿蒙**：安装并配置 DevEco、对应 SDK 和 HBuilder 编译器；机器环境增加 `UNIPACK_DEVECO_HOME`、`UNIPACK_OPENSSL`。在 `pack.config.json` 声明并启用 harmony，按 dev/prod 分别配置签名引用，在本机配置恢复对应 p12、cer、p7b 和密码。dev 真机包需要绑定设备的 debug Profile，prod 使用 release Profile。完整示例见 [GUIDE.md 第 4、5 节](GUIDE.md)。
 - **Web**：启用 web；uni-app x 使用 HBuilder，传统 uni-app 使用业务项目的 Vite 编译器依赖。Web 不需要 Android SDK 或 Android 签名。
-- **iOS**：需要 Xcode，以及已集成对应 SDK 的 `nativeProject`；配置 scheme、project/workspace 二选一、resourceDirectory 和签名。机器环境配置 `UNIPACK_XCODEBUILD`、`UNIPACK_XCRUN`、`UNIPACK_PLUTIL`、`UNIPACK_CODESIGN`。
+- **iOS**：uni-app x 蒸汽模式支持自动准备同级原生工程，dev 默认模拟器 APP、prod 默认 App Store/TestFlight IPA。SDK、Xcode 路径读取机器环境，业务参数读取 `packaging/`。具体步骤见下方。
 - **传统 uni-app Android**：需要显式配置已集成 SDK 的 `nativeProject`；自动 SDK 示例适配主线用于 uni-app x。
 
 每个平台先单独预检和构建，成功后再组合：
@@ -308,6 +310,61 @@ npm exec --no -- uni-pack build --platform harmony --env dev
 npm exec --no -- uni-pack build --platform web --env dev
 npm exec --no -- uni-pack build --platform android,harmony --env prod
 ```
+
+### iOS：自动生成与复用原生工程
+
+安装完整的 uni-app x 蒸汽模式 iOS SDK，并安装与项目 `compilerVersion` 匹配的 HBuilder 编译器。Xcode 必须已经完成首次启动与许可配置。将工具包 `templates/toolchain.env.example` 的 iOS 部分加入本机环境文件，然后在终端加载：
+
+```sh
+export UNIPACK_XCODEBUILD="/usr/bin/xcodebuild"
+export UNIPACK_XCRUN="/usr/bin/xcrun"
+export UNIPACK_PLUTIL="/usr/bin/plutil"
+export UNIPACK_CODESIGN="/usr/bin/codesign"
+export UNIPACK_SECURITY="/usr/bin/security"
+# 共用已有 UNIPACK_UNI_APP_X_SDK_ROOT，查找 ios/<完整编译器版本>、ios/<主次版本>。
+# 也可显式指定：export UNIPACK_DCLOUD_IOS_SDK="/本机/完整的iOS SDK目录"
+export UNIPACK_IOS_PROFILES_HOME="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
+```
+
+模拟器构建不要求签名或描述文件目录存在。真机构建需要有效的钥匙串证书及私钥、已安装的描述文件；部分 Xcode 使用 `$HOME/Library/MobileDevice/Provisioning Profiles`，按实际安装位置配置。工具检查 Team ID、Bundle ID、描述文件有效期、用途和绑定证书。
+
+在现有 `packaging/pack.config.json` 的 `platforms` 中增加：
+
+```json
+"ios": {
+  "enabled": true,
+  "channels": { "appstore": { "enabled": true } },
+  "environments": { "prod": { "signing": "iosRelease" } }
+}
+```
+
+业务项目 `package.json` 的 `scripts` 增加：
+
+```json
+"ios:dev": "uni-pack build --platform ios --env dev",
+"ios:prod": "uni-pack build --platform ios --env prod"
+```
+
+```sh
+npm exec --no -- uni-pack check --platform ios --env dev
+npm exec --no -- uni-pack doctor --platform ios --env dev
+npm run ios:dev
+# 同版本重新构建时显式允许替换已验证的旧包：
+npm run ios:dev -- --overwrite
+npm run ios:prod
+```
+
+未配置 `nativeProject` 时，工具查找业务项目根目录同级的 `<目录名>-ios`：例如 `my-app/` 对应 `my-app-ios/`，与显示名称和配置中的 project 标识无关。缺失时原子生成，已有时校验复用。它是业务项目的原生打包配套工程；通用模板、模块解析和构建逻辑属于 uni-pack。没有手工定制时可删除后重新生成，无需建立远程仓库。需要保留原生定制时，可单独纳入自己的版本管理。
+
+`.uni-pack-ios.json` 记录工具管理文件的摘要。工具升级只更新未被修改的管理文件；用户修改会得到冲突提示。`build/`、`DerivedData/` 和工具暂存内容不提交。资源导出、模块编译、渠道参数及签名均在独立暂存副本中处理，同级工程底座不保留业务编译资源或 SDK。它不是一个脱离 uni-pack 环境即可直接在 Xcode 构建的完整工程副本。
+
+已有自行维护的工程可通过 `nativeProject` 指定，并用 `scheme`、`project`/`workspace`、`resourceDirectory` 消除多候选歧义；它必须已集成 SDK 和所需模块。此模式只操作暂存副本，不改写原生源工程。`simulator: false` 可将 dev 改为需要开发签名的真机包，prod 始终使用真机签名。
+
+自动生成首版支持基础模块，以及无需额外注册规则的常用模块，例如 vibrate、network、getNetworkType、websocket、clipboard、getBatteryInfo 等；以本次导出资源清单和本机 SDK 的源文件、库及架构为准。第三方 UTS 插件、Pods/SPM、应用扩展及未支持模块会明确报错，可改用已完成集成的原生工程。不会静默遗漏依赖或将 SDK 示例测试插件带入业务包。
+
+根目录 `Info.plist` 和 `UTS.entitlements` 可提供业务原生配置，在暂存工程中同步；隐私授权状态由业务应用处理，工具不默认同意用户隐私政策。iOS 图标仍使用原生 asset catalog，需要定制时使用自行维护的原生工程。
+
+`check` 和 `--dry-run` 不生成工程；doctor 只读检查并报告将生成/复用的位置。工具不会下载 SDK、创建 Apple 证书、注册 App ID、上传 TestFlight 或发布 App Store。离线打包指本机编译，SDK/编译器初次安装和签名准备可能需要联网。
 
 ## 8. 维护者：源码、CI 和 Release 草稿
 

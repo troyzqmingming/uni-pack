@@ -5,6 +5,9 @@ import { inspectHarmonyProfile } from './signing/harmony.js';
 import { requireFile, requireTools, tools } from './toolchain.js';
 import { androidNativePlan, androidBuildTools, checkAndroidGradle } from './android-sdk.js';
 import type { Context, Target } from './types.js';
+import { iosNativePlan } from './ios-project.js';
+import { iosSimulator } from './ios-sdk.js';
+import { inspectIOSSigning } from './signing/ios.js';
 function versionPin(ctx: Context, t: Target): void {
     const bin = tools(ctx, [t.platform]);
     if (ctx.config.framework === 'uni-app-x') requireTools(bin, 'extensions');
@@ -17,7 +20,7 @@ function versionPin(ctx: Context, t: Target): void {
 function checkSigning(ctx: Context, t: Target): void {
     if (!['android', 'ios', 'harmony'].includes(t.platform))
         return;
-    if (t.platform === 'ios' && t.platformConfig.simulator && t.env !== 'prod')
+    if (t.platform === 'ios' && iosSimulator(t))
         return;
     const s = signing(ctx, t);
     if (t.platform === 'harmony' && t.env !== 'prod' && (!t.signing || s?.type === 'demo'))
@@ -51,6 +54,7 @@ function checkSigning(ctx: Context, t: Target): void {
     }
     if (s.type === 'ios' && (!s.teamId || !s.identity || !s.provisioningProfile))
         throw new Error('iOS 签名缺少 teamId/identity/provisioningProfile');
+    if (s.type === 'ios') inspectIOSSigning(ctx, t);
 }
 export function doctor(ctx: Context, t: Target, withSigning = true): void {
     supported(ctx, t.platform);
@@ -106,15 +110,14 @@ export function doctor(ctx: Context, t: Target, withSigning = true): void {
     else if (t.platform === 'ios') {
         requireTools(bin, 'xcodebuild', 'plutil');
         requireFile(bin.plutil, 'plutil');
-        if (!(t.platformConfig.simulator && t.env !== 'prod')) {
+        if (!iosSimulator(t)) {
             requireTools(bin, 'codesign');
             requireFile(bin.codesign, 'codesign');
         }
         requireFile(bin.xcodebuild, 'Xcode');
-        if (!t.platformConfig.nativeProject || !t.platformConfig.scheme || !t.platformConfig.resourceDirectory)
-            throw new Error('iOS 离线打包需配置已集成对应 SDK 的 nativeProject、scheme、resourceDirectory');
-        if (!t.platformConfig.project && !t.platformConfig.workspace)
-            throw new Error('iOS 需配置原生 project 或 workspace 相对路径');
+        requireTools(bin, 'xcrun');
+        requireFile(bin.xcrun, 'xcrun');
+        iosNativePlan(ctx, t);
     }
     else if (ctx.config.framework === 'uni-app') {
         requireFile(path.join(ctx.root, 'node_modules/@dcloudio/vite-plugin-uni/package.json'), '工程官方 Vite 编译器依赖（先安装工程依赖）');

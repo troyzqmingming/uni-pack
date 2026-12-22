@@ -156,6 +156,22 @@ export async function prepareAndroidNative(ctx: Context, target: Target, destina
     return plan;
 }
 
+/** Offline Android builds must integrate the network AAR selected by the resource compiler. */
+export function addAndroidNetworkModule(ctx: Context, target: Target, destination: string, resource: string): void {
+    // Custom native projects own their SDK integration.
+    if (target.platformConfig.nativeProject) return;
+    const manifest = JSON.parse(read(path.join(resource, 'www/manifest.json')));
+    const declarations = [manifest.modules, manifest.app?.distribute?.modules, manifest['app-android']?.distribute?.modules];
+    if (!declarations.some(value => value && typeof value === 'object' && Object.hasOwn(value, 'uni-network'))) return;
+    const sdk = tools(ctx, ['android']).dcloudAndroidSdk;
+    if (!sdk) fail('网络模块缺少 Android SDK');
+    const aar = path.join(sdk, 'SDK/libs/uni-network-release.aar');
+    requireFile(aar, 'uni-network 网络模块');
+    const file = path.join(destination, 'app/build.gradle');
+    const script = read(file);
+    fs.writeFileSync(file, script + '\n// Selected by the compiled application manifest.\ndependencies {\n    implementation files(' + groovy(aar) + ')\n    implementation \'com.squareup.okhttp3:okhttp:3.12.12\'\n}\n');
+}
+
 /** The SDK wrapper declares the Gradle release; the machine chooses where it is installed. */
 export function checkAndroidGradle(ctx: Context, plan: AndroidNativePlan): void {
     if (!plan.gradleVersion) return;
