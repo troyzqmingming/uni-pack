@@ -1,0 +1,29 @@
+name: Publish verified v0.3.0 prerelease
+
+on:
+  push:
+    branches: [codex/publish-v0.3.0]
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: publish-uni-pack-v0.3.0
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: '24'
+      - name: Wait for version CI, verify assets and publish prerelease
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/publish-v0.3.0.mjs
