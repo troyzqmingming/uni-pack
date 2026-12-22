@@ -9,11 +9,12 @@ import { spawnSync } from 'node:child_process';
 const repository = 'troyzqmingming/uni-pack';
 const tag = 'v0.3.0';
 const commit = '378b4a067409066e1b943642737fc45f3bbf6baa';
-const runId = '51012188852';
+const runId = process.env.GITHUB_RUN_ID;
 const filename = 'local-uni-pack-0.3.0.tgz';
 assert.equal(process.env.GITHUB_REPOSITORY, repository);
 assert.equal(process.env.GITHUB_REF, 'refs/heads/codex/publish-v0.3.0');
 assert.ok(process.env.GITHUB_TOKEN);
+assert.ok(runId && /^\d+$/.test(runId));
 const base = 'https://api.github.com/repos/' + repository;
 const headers = {
   Authorization: 'Bearer ' + process.env.GITHUB_TOKEN,
@@ -29,20 +30,17 @@ async function api(endpoint, options = {}) {
   return response;
 }
 
-const deadline = Date.now() + 22 * 60 * 1000;
-while (true) {
-  const run = await (await api('/actions/runs/' + runId)).json();
-  assert.equal(run.head_sha, commit);
-  assert.equal(run.head_branch, tag);
-  assert.equal(run.event, 'push');
-  assert.equal(run.path, '.github/workflows/release.yml');
-  console.log(`Version CI: ${run.status}, ${run.conclusion ?? 'pending'}`);
-  if (run.status === 'completed') {
-    assert.equal(run.conclusion, 'success', 'Version CI must pass before publication');
-    break;
-  }
-  assert.ok(Date.now() < deadline, 'Timed out waiting for version CI');
-  await new Promise(resolve => setTimeout(resolve, 15000));
+const run = await (await api('/actions/runs/' + runId)).json();
+assert.equal(run.head_sha, process.env.GITHUB_SHA);
+assert.equal(run.head_branch, 'codex/publish-v0.3.0');
+assert.equal(run.event, 'push');
+assert.equal(run.path, '.github/workflows/publish-v0.3.0.yml');
+const jobs = await (await api('/actions/runs/' + runId + '/jobs?per_page=100')).json();
+for (const name of ['Verify Node 20.19.0', 'Verify Node 24']) {
+  const matching = jobs.jobs.filter(job => job.name === name);
+  assert.equal(matching.length, 1, 'Expected exactly one ' + name + ' job');
+  assert.equal(matching[0].status, 'completed');
+  assert.equal(matching[0].conclusion, 'success', name + ' must pass before publication');
 }
 const tagged = await (await api('/commits/' + tag)).json();
 assert.equal(tagged.sha, commit, 'Version tag changed');
