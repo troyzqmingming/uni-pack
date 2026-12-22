@@ -1,0 +1,7 @@
+node_modules/
+*.tgz
+pack.local.json
+__pycache__/
+pack.signing.env
+cert/
+/dist/
